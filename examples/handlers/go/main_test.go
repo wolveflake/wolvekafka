@@ -40,6 +40,38 @@ func TestHandlerReturnsOneStatusPerMessageInOrder(t *testing.T) {
 	}
 }
 
+func TestHandlerFailsInvalidUTF8MessageValue(t *testing.T) {
+	messageValue := []byte(`{"order_id":"`)
+	messageValue = append(messageValue, 0xff)
+	messageValue = append(messageValue, '"', '}')
+
+	body, err := json.Marshal(lambdaRequest{
+		Messages: []requestMessage{{Value: messageValue}},
+	})
+	if err != nil {
+		t.Fatalf("encode request: %v", err)
+	}
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(body)))
+	handler().ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+
+	var response lambdaResponse
+	if err := json.NewDecoder(recorder.Body).Decode(&response); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(response.Messages) != 1 {
+		t.Fatalf("got %d results, want 1", len(response.Messages))
+	}
+	if response.Messages[0].Status != statusFailed {
+		t.Errorf("status = %d, want %d for invalid UTF-8", response.Messages[0].Status, statusFailed)
+	}
+}
+
 func TestHandlerHealthEndpoint(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)

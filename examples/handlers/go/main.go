@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"unicode/utf8"
 )
 
 const (
@@ -82,7 +83,7 @@ func handleMessages(w http.ResponseWriter, r *http.Request) {
 	for _, message := range request.Messages {
 		var order map[string]json.RawMessage
 		status := statusSuccess
-		if err := json.Unmarshal(message.Value, &order); err != nil || order == nil {
+		if err := json.Unmarshal(message.Value, &order); err != nil || order == nil || !utf8.Valid(message.Value) {
 			status = statusFailed
 		}
 		results = append(results, responseMessage{Status: status})
