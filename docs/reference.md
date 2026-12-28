@@ -64,6 +64,10 @@ return json.dumps({"messages": results})
 
 The runnable version is [`examples/quickstart/handler.py`](../examples/quickstart/handler.py).
 
+A dependency-free Go HTTP example is available in
+[`examples/handlers/go`](../examples/handlers/go/README.md). It follows the
+same batch contract and includes a `/health` endpoint.
+
 ### gRPC handlers
 
 A handler can be a gRPC service instead of an HTTP endpoint. It implements one
