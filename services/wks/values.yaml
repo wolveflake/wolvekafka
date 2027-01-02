@@ -24,6 +24,15 @@ shutdown:
   drainTimeout: 20s
 terminationGracePeriodSeconds: 30
 
+# Static Kafka group membership: a restarted pod takes its partitions back
+# without rebalancing the others, so a rolling deploy replays nothing. Enabling
+# it deploys a StatefulSet instead of a Deployment, because pod names must stay
+# the same. Kafka holds a missing pod's partitions for sessionTimeout, so keep
+# it above the time a pod takes to restart. Needs WKS v0.3.0 or later.
+staticMembership:
+  enabled: false
+  sessionTimeout: 60s
+
 podSecurityContext:
   runAsNonRoot: true
   seccompProfile:

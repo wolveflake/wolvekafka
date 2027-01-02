@@ -22,6 +22,8 @@ var (
 	lagRefresh  = flag.Duration("lag_refresh_interval", 15*time.Second, "How often each worker reads the newest partition offsets from Kafka for lag metrics.")
 	blockedLog  = flag.Duration("blocked_log_after", time.Minute, "How long a record may keep failing before WKS logs its topic, partition, and offset.")
 	drainTime   = flag.Duration("shutdown_drain_timeout", 20*time.Second, "On SIGTERM, how long to let in-flight batches finish and commit before abandoning them for replay. Keep it below the pod's termination grace period.")
+	instanceID  = flag.String("group_instance_id", "", "Turns on static group membership. Must be unique to this process and the same after a restart, such as a StatefulSet pod name.")
+	sessionTime = flag.Duration("session_timeout", 45*time.Second, "How long Kafka waits for a silent worker before giving its partitions to others. With --group_instance_id, set it above the time a restart takes.")
 	version     = "dev"
 	commit      = "unknown"
 )
@@ -50,6 +52,7 @@ func main() {
 			RefreshInterval: *lagRefresh,
 		},
 		BlockedLogAfter: *blockedLog,
+		Membership:      wks.MembershipOptions{InstanceID: *instanceID, SessionTimeout: *sessionTime},
 	})
 	if err != nil {
 		srv.Stop()
