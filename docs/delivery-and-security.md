@@ -264,6 +264,9 @@ The chart then deploys a StatefulSet named after the release and uses the pod
 name as the ID. Switching an existing release replaces its Deployment, so expect
 one ordinary rebalance at that point.
 
+Restarting with different `topics`, or adding partitions, still rebalances the
+group, because the assignment has to change.
+
 The trade-off is slower failover. A stopped or crashed pod keeps its partitions
 reserved until it returns or the session timeout passes (`--session_timeout`,
 default `45s`), and nothing consumes them meanwhile. This also applies when you

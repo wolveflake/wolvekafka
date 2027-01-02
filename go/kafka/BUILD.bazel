@@ -10,6 +10,7 @@ go_library(
         "owned_batches.go",
         "producer.go",
         "sasl.go",
+        "static_balancer.go",
         "types.go",
     ],
     importpath = "wolvekafka/go/kafka",
@@ -43,6 +44,7 @@ go_test(
         "owned_batches_test.go",
         "producer_test.go",
         "sasl_test.go",
+        "static_balancer_test.go",
     ],
     embed = [":kafka"],
     deps = [

@@ -151,7 +151,7 @@ func NewConsumer(ctx context.Context, params ConsumerParams) (*Consumer, error) 
 		kgo.WithHooks(groupErrorHook{consumer}),
 	)
 	if params.InstanceID != "" {
-		opts = append(opts, kgo.InstanceID(params.InstanceID))
+		opts = append(opts, kgo.InstanceID(params.InstanceID), kgo.Balancers(staticBalancers(params.Topics)...))
 	}
 	if params.SessionTimeout > 0 {
 		opts = append(opts, kgo.SessionTimeout(params.SessionTimeout))

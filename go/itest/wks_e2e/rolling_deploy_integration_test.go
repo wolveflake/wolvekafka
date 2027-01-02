@@ -60,7 +60,8 @@ func TestRollingDeployWithStaticMembershipReplaysNothing(t *testing.T) {
 			deliveries[fmt.Sprintf("%d@%d", msg.GetPartition(), msg.GetOffset())]++
 		}
 		mu.Unlock()
-		// Long enough that the other pod nearly always has a batch in flight.
+		// Slower than records arrive, so every partition always has a batch in
+		// flight and any rebalance is certain to cancel one.
 		time.Sleep(50 * time.Millisecond)
 		statuses := strings.TrimSuffix(strings.Repeat(`{"status":2},`, len(req.GetMessages())), ",")
 		_, _ = io.WriteString(w, `{"messages":[`+statuses+`]}`)
@@ -99,7 +100,7 @@ func TestRollingDeployWithStaticMembershipReplaysNothing(t *testing.T) {
 			select {
 			case <-stop:
 				return
-			case <-time.After(20 * time.Millisecond):
+			case <-time.After(5 * time.Millisecond):
 			}
 			if client.ProduceSync(ctx, &kgo.Record{Topic: topic, Partition: int32(count % partitions), Value: []byte("x")}).FirstErr() != nil {
 				return
@@ -132,4 +133,72 @@ func TestRollingDeployWithStaticMembershipReplaysNothing(t *testing.T) {
 	for record, count := range deliveries {
 		require.Equal(t, 1, count, "record %s was replayed", record)
 	}
+}
+
+// Skipping the rebalance must not hide a real change: a static pod that joins a
+// group of dynamic pods takes over from them, and one that restarts with another
+// topic receives that topic.
+func TestStaticMemberTakesOverAndPicksUpNewTopic(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	fixture := kafka_fixture.NewDockerFixture(t)
+	fixture.Start(ctx)
+	client, err := kgo.NewClient(kgo.SeedBrokers(fixture.BootstrapHost()))
+	require.NoError(t, err)
+	defer client.Close()
+	group := fmt.Sprintf("static-topics-%d", time.Now().UnixNano())
+	first, second := group+"-a", group+"-b"
+	createTestTopics(t, ctx, fixture.BootstrapHost(), first, second)
+
+	received := make(chan string, 64)
+	handler := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		req, err := wks.ParseLambdaRequestJson(body)
+		if err != nil || len(req.GetMessages()) != 1 {
+			http.Error(w, "bad batch", http.StatusBadRequest)
+			return
+		}
+		received <- req.Messages[0].GetTopic() + "=" + string(req.Messages[0].GetValue())
+		_, _ = io.WriteString(w, `{"messages":[{"status":2}]}`)
+	}))
+	defer handler.Close()
+	start := func(instanceID string, topics ...string) *wks.WolveKafkaService {
+		cfg, err := configs.NewConfigFromProto(&configs_pb.Config{
+			Cluster: &configs_pb.Cluster{BootstrapServers: []string{fixture.BootstrapHost()}},
+			Consumers: []*configs_pb.Consumer{{GroupId: group, Topics: topics, Lambdas: []*configs_pb.Lambda{{Url: handler.URL}},
+				ConsumerType: &configs_pb.Consumer_Parallel{Parallel: &configs_pb.ParallelConsumer{Parallelism: 2}}}},
+		})
+		require.NoError(t, err)
+		pod, err := wks.NewWolveKafkaService(ctx, wks.WolveKafkaParams{Config: cfg, Membership: wks.MembershipOptions{InstanceID: instanceID, SessionTimeout: 30 * time.Second}})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = pod.Close() })
+		require.Eventually(t, func() bool { ready, _ := pod.Readiness(); return ready }, 30*time.Second, 50*time.Millisecond)
+		return pod
+	}
+	expect := func(topic, value string) {
+		t.Helper()
+		require.NoError(t, client.ProduceSync(ctx, &kgo.Record{Topic: topic, Value: []byte(value)}).FirstErr())
+		// Well below the session timeout, so expiry cannot be what moved it.
+		deadline := time.After(20 * time.Second)
+		for {
+			select {
+			case got := <-received:
+				if got == topic+"="+value {
+					return
+				}
+			case <-deadline:
+				t.Fatalf("%s=%s was not delivered", topic, value)
+			}
+		}
+	}
+
+	dynamic := start("", first)
+	expect(first, "dynamic")
+	static := start("wks-0", first)
+	require.NoError(t, dynamic.Shutdown(10*time.Second))
+	expect(first, "static")
+	require.NoError(t, static.Shutdown(10*time.Second))
+	start("wks-0", first, second)
+	expect(second, "new topic")
+	expect(first, "old topic")
 }
