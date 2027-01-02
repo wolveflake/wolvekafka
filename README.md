@@ -196,6 +196,10 @@ internal business API.
 | Redpanda Connect | You want many connectors, or transforms expressed in config | Your logic is a service you deploy and scale on its own |
 | AWS Lambda event source mapping | You are on AWS and want managed, serverless scaling | Your handlers are long-running services you deploy anywhere |
 
+**Is HTTP fast enough?** With batches of 100, one WKS process delivered about
+70,000 small records per second on a laptop, over HTTP or gRPC alike. See the
+[benchmarks and capacity guide](docs/benchmarks.md).
+
 ## Delivery guarantees
 
 WKS provides **at-least-once delivery**. Offsets are committed only after
