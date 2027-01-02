@@ -31,7 +31,7 @@ GitHub release, then run:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf wks_v0.2.0_linux_amd64.tar.gz
+tar -xzf wks_v0.3.0_linux_amd64.tar.gz
 ./wks --version
 ```
 
@@ -45,7 +45,7 @@ to the GHCR image at build time.
 To inspect the container without deploying it:
 
 ```sh
-docker run --rm ghcr.io/wolveflake/wolvekafka:v0.2.0 --version
+docker run --rm ghcr.io/wolveflake/wolvekafka:v0.3.0 --version
 ```
 
 See the [Helm chart guide](../services/wks/README.md) for Kubernetes installs.
@@ -81,7 +81,7 @@ is not a substitute for making its packages accessible to users.
 To reproduce archives locally from a checked-out release commit:
 
 ```sh
-scripts/release/build-binaries.sh v0.2.0 "$(git rev-parse HEAD)" dist
+scripts/release/build-binaries.sh v0.3.0 "$(git rev-parse HEAD)" dist
 ```
 
 The script refuses to overwrite existing archives. Use an empty output

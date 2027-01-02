@@ -50,8 +50,8 @@ services:
       dockerfile: examples/grpc/go/Dockerfile
 
   wks:
-    # gRPC handlers need WolveKafka v0.3.0 or later. Until it is released this
-    # builds the current checkout; set WKS_IMAGE to use a published image.
+    # gRPC handlers need WolveKafka v0.3.0 or later. This builds the current
+    # checkout; set WKS_IMAGE to use a published image.
     image: ${WKS_IMAGE:-wolvekafka:local}
     build:
       context: ../..
