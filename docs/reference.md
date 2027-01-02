@@ -64,9 +64,10 @@ return json.dumps({"messages": results})
 
 The runnable version is [`examples/quickstart/handler.py`](../examples/quickstart/handler.py).
 
-A dependency-free Go HTTP example is available in
-[`examples/handlers/go`](../examples/handlers/go/README.md). It follows the
-same batch contract and includes a `/health` endpoint.
+Dependency-free HTTP examples are also available in
+[Go](../examples/handlers/go/README.md) and
+[Node.js](../examples/handlers/node/README.md). They follow the same batch
+contract and include a `/health` endpoint.
 
 ### Test a handler without Kafka
 
