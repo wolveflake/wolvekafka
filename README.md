@@ -235,19 +235,22 @@ The demo is local-only infrastructure, not a production deployment template.
 
 WKS is **early-stage software** with unit, race, and real-Kafka integration
 coverage for the core delivery path. There is not yet a stable configuration
-compatibility promise or broad managed-Kafka certification. OAuth and AWS MSK
-IAM authentication are not implemented.
+compatibility promise or broad managed-Kafka certification. OAuth is tested
+against a real Kafka broker; AWS MSK IAM is covered by unit tests only, so try
+it against your own cluster first.
 
 Limits worth knowing before you adopt it:
 
-- Handlers are HTTP only for now; [gRPC is requested](https://github.com/wolveflake/wolvekafka/issues/97).
+- gRPC handlers are unary only, and `grpcs://` verifies against the system roots;
+  a custom CA or mTLS for handlers is [not supported yet](https://github.com/wolveflake/wolvekafka/issues/157).
 - Parallel mode can reorder records. [Per-key ordered fan-out](https://github.com/wolveflake/wolvekafka/issues/96)
   is not implemented yet.
 - A stalled handler can hold its worker's other partitions, because batches
   stay uncommitted until they resolve. Monitor progress and configure a DLQ for
-  poison messages.
+  poison messages. [Isolating a stalled partition](https://github.com/wolveflake/wolvekafka/issues/137)
+  is planned for v0.4.0.
 
-WKS is designed for Kafka → HTTP processing → optional Kafka output.
+WKS is designed for Kafka → HTTP or gRPC processing → optional Kafka output.
 For maintained source/sink connectors, evaluate a connector platform. For
 stateful joins, windows, or exactly-once processing, use a system designed for
 those requirements. WKS does not provide Schema Registry integration.
