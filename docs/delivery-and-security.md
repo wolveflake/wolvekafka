@@ -243,6 +243,42 @@ termination grace period (the Helm chart sets `shutdown.drainTimeout: 20s` and
 drain timeout may not finish in time. Configuration reloads still stop the
 affected workers immediately rather than draining them.
 
+## Static membership
+
+Draining protects the pod that is stopping, but its leaving and its replacement
+joining each rebalance the group. A rebalance cancels batches in flight on the
+other pods, and those batches are replayed.
+
+With static membership, Kafka recognizes a restarted pod and hands back the same
+partitions without a rebalance. Turn it on with `--group_instance_id`, which must
+be unique to each WKS process and the same after a restart. Each worker joins as
+`<id>-<worker number>`. In the Helm chart, set:
+
+```yaml
+staticMembership:
+  enabled: true
+  sessionTimeout: 60s
+```
+
+The chart then deploys a StatefulSet named after the release and uses the pod
+name as the ID. Switching an existing release replaces its Deployment, so expect
+one ordinary rebalance at that point.
+
+Restarting with different `topics`, or adding partitions, still rebalances the
+group, because the assignment has to change.
+
+The trade-off is slower failover. A stopped or crashed pod keeps its partitions
+reserved until it returns or the session timeout passes (`--session_timeout`,
+default `45s`), and nothing consumes them meanwhile. This also applies when you
+scale down or lower `parallel.parallelism`. Set the timeout just above the time
+a pod takes to restart, and within the broker's
+`group.min.session.timeout.ms` and `group.max.session.timeout.ms`.
+
+Two processes that share a group and an ID evict each other. If several releases
+consume with the same `group_id`, give them different release names.
+
+Static membership is off by default.
+
 ## Regression tests
 
 ```sh

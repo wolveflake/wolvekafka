@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: {{ include "wks.workloadKind" . }}
 metadata:
   name: {{ include "wks.fullname" . }}
   labels:
@@ -7,6 +7,10 @@ metadata:
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  {{- if .Values.staticMembership.enabled }}
+  serviceName: {{ include "wks.fullname" . }}
+  podManagementPolicy: Parallel
   {{- end }}
   selector:
     matchLabels:
@@ -41,13 +45,25 @@ spec:
             {{- with .Values.shutdown.drainTimeout }}
             - --shutdown_drain_timeout={{ . }}
             {{- end }}
+            {{- if .Values.staticMembership.enabled }}
+            - --group_instance_id=$(POD_NAME)
+            - --session_timeout={{ .Values.staticMembership.sessionTimeout }}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
-          {{- if .Values.env }}
+          {{- if or .Values.env .Values.staticMembership.enabled }}
           env:
-            {{- toYaml .Values.env | nindent 12 }}
+            {{- if .Values.staticMembership.enabled }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.extraEnvFrom }}
           envFrom:

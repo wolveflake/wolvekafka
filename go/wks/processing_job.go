@@ -82,6 +82,9 @@ type ProcessingJob struct {
 	// removes this worker's partitions from the lag gauges.
 	unregisterLag func()
 
+	// how the worker joins its consumer group.
+	membership MembershipOptions
+
 	// records the handler keeps failing, for metrics and logs.
 	blocked           *blockedTracker
 	blockedLogAfter   time.Duration
@@ -194,6 +197,8 @@ func (c *ProcessingJob) Execute() {
 		RequireBatchAck: true,
 
 		LagRefreshInterval: c.lagRefreshInterval,
+		InstanceID:         c.membership.workerInstanceID(c.jobId),
+		SessionTimeout:     c.membership.SessionTimeout,
 	}
 	if batchCfg := c.consumerCfg.GetBatch(); batchCfg != nil {
 		if v := batchCfg.GetMaxMessages(); v > 0 {

@@ -35,7 +35,9 @@ joined its Kafka group. `/ready` exists from WKS v0.3.0, so if you pin
 `image.tag` to an older release, set `readinessProbe.httpGet.path=/health` and
 `shutdown.drainTimeout=""`. On SIGTERM, WKS finishes and commits in-flight batches
 for up to `shutdown.drainTimeout` (default `20s`) before exiting; the pod's
-`terminationGracePeriodSeconds` (default `30`) must stay above it. The image
+`terminationGracePeriodSeconds` (default `30`) must stay above it. To roll out
+without rebalancing the group at all, set `staticMembership.enabled=true`; see
+[static membership](../../docs/delivery-and-security.md#static-membership). The image
 repository can be overridden with `image.repository`; `image.tag` defaults to
 the chart release's `appVersion`. Set `image.pullSecrets` only for a private
 registry. See [`values.yaml`](values.yaml) for replicas, resource limits,

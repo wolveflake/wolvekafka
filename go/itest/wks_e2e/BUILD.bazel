@@ -9,6 +9,7 @@ go_test(
         "oauth_integration_test.go",
         "readiness_integration_test.go",
         "rebalance_integration_test.go",
+        "rolling_deploy_integration_test.go",
         "wks_e2e_integration_test.go",
     ],
     deps = [
