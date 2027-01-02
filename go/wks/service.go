@@ -59,6 +59,9 @@ type WolveKafkaParams struct {
 	// its topic, partition, and offset. Defaults to one minute.
 	BlockedLogAfter time.Duration
 
+	// Membership controls static group membership and the session timeout.
+	Membership MembershipOptions
+
 	// event sending function (mostly for testing purposes).
 	sendEventFunc sendEventFunc
 	// function to create new consumer (mostly for testing purposes).
@@ -77,6 +80,9 @@ type consumerRef struct {
 func NewWolveKafkaService(ctx context.Context, params WolveKafkaParams) (*WolveKafkaService, error) {
 	lagOpts, err := params.LagMetrics.withDefaults()
 	if err != nil {
+		return nil, err
+	}
+	if err := params.Membership.validate(); err != nil {
 		return nil, err
 	}
 	srvCtx, cancelFunc := context.WithCancel(ctx)
@@ -224,6 +230,7 @@ func (w *WolveKafkaService) updateConfig(config *configs.Config) error {
 					metrics:            w.metrics,
 					lagRefreshInterval: w.lagOpts.refreshInterval(),
 					blockedLogAfter:    w.params.BlockedLogAfter,
+					membership:         w.params.Membership,
 				}
 				workPool.ProcessWithWaitGroup(job, wait)
 				jobs[idx] = job

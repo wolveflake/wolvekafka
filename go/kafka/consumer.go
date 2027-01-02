@@ -113,6 +113,13 @@ type ConsumerParams struct {
 	// LagRefreshInterval is how often the newest offsets of owned partitions
 	// are read from Kafka for lag reporting. Zero disables lag tracking.
 	LagRefreshInterval time.Duration
+	// InstanceID makes this a static group member (group.instance.id). Closing
+	// the consumer then keeps its partitions reserved until a consumer with the
+	// same ID rejoins or SessionTimeout passes. It must be unique in the group.
+	InstanceID string
+	// SessionTimeout is how long the broker waits for a silent member before
+	// reassigning its partitions. Zero uses the client default of 45 seconds.
+	SessionTimeout time.Duration
 }
 
 // NewConsumer creates a new Kafka consumer and subscribes it to the specified topics.
@@ -143,6 +150,12 @@ func NewConsumer(ctx context.Context, params ConsumerParams) (*Consumer, error) 
 		// unready consumer in GroupStatus.
 		kgo.WithHooks(groupErrorHook{consumer}),
 	)
+	if params.InstanceID != "" {
+		opts = append(opts, kgo.InstanceID(params.InstanceID))
+	}
+	if params.SessionTimeout > 0 {
+		opts = append(opts, kgo.SessionTimeout(params.SessionTimeout))
+	}
 	if consumer.lag != nil {
 		opts = append(opts,
 			kgo.OnPartitionsAssigned(func(_ context.Context, _ *kgo.Client, assigned map[string][]int32) {
@@ -403,6 +416,8 @@ func (c *Consumer) Close() error {
 			<-c.lagDone
 		}
 		if c.franzClient != nil {
+			// A static member (InstanceID) does not leave: its replacement
+			// reclaims the same partitions without a rebalance.
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			c.franzClient.LeaveGroupContext(ctx)
 			cancel()
