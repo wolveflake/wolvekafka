@@ -61,7 +61,7 @@ Dockerfile locally; `./demo start --build` always builds from the checkout.
    let CI pass, and merge to `main`. The release workflow rejects tags that do
    not match the committed chart version and `appVersion`.
 2. Create a SemVer tag pointing at that commit on `main`, then publish its
-   GitHub release. The publication workflow runs on the published release
+   GitHub release with the text from `docs/release-notes/`. The publication workflow runs on the published release
    event.
 3. Wait for `Publish release artifacts` to finish. Verify the release assets,
    multi-platform image, and matching chart before announcing the release.
