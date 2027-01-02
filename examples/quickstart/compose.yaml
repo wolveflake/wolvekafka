@@ -97,6 +97,7 @@ services:
     profiles: [observability]
     volumes:
       - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yaml:/etc/prometheus/alerts.yaml:ro
     ports:
       - "127.0.0.1:9090:9090"
 

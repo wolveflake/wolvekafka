@@ -42,6 +42,9 @@ type RetryPolicy struct {
 
 	// Metrics recorder (optional).
 	metrics *instrumentation
+
+	// Tracks records that hold up their partition (optional).
+	blocked *blockedTracker
 }
 
 // RetryPolicyParams contains parameters for creating a RetryPolicy.
@@ -51,6 +54,7 @@ type RetryPolicyParams struct {
 	JobId        int
 	DLQProducer  *kafka.Producer
 	Metrics      *instrumentation
+	Blocked      *blockedTracker
 }
 
 // NewRetryPolicy creates a new RetryPolicy instance.
@@ -61,6 +65,7 @@ func NewRetryPolicy(params RetryPolicyParams) *RetryPolicy {
 		jobId:        params.JobId,
 		dlqProducer:  params.DLQProducer,
 		metrics:      params.Metrics,
+		blocked:      params.Blocked,
 		log:          logger.S(),
 	}
 }

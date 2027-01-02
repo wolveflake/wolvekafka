@@ -82,6 +82,11 @@ type ProcessingJob struct {
 	// removes this worker's partitions from the lag gauges.
 	unregisterLag func()
 
+	// records the handler keeps failing, for metrics and logs.
+	blocked           *blockedTracker
+	blockedLogAfter   time.Duration
+	unregisterBlocked func()
+
 	shutdownOnce sync.Once
 
 	// Readiness, read from other goroutines by the /ready handler.
@@ -136,7 +141,7 @@ func defaultSendEventFunc(c *ProcessingJob, ctx context.Context, req *model_pb.L
 	}
 
 	if c.retryPolicy == nil {
-		c.retryPolicy = NewRetryPolicy(RetryPolicyParams{ConsumerCfg: c.consumerCfg, ConsumerName: c.consumerName, JobId: c.jobId, Metrics: c.metrics})
+		c.retryPolicy = NewRetryPolicy(RetryPolicyParams{ConsumerCfg: c.consumerCfg, ConsumerName: c.consumerName, JobId: c.jobId, Metrics: c.metrics, Blocked: c.blocked})
 	}
 	return c.retryPolicy.ExecuteBatch(ctx, req, sendOnce)
 }
@@ -210,6 +215,11 @@ func (c *ProcessingJob) Execute() {
 	c.liveConsumer.Store(kafkaConsumer)
 	if c.metrics != nil && c.lagRefreshInterval > 0 {
 		c.unregisterLag = c.metrics.registerLagSource(c.consumerName, kafkaConsumer)
+	}
+
+	c.blocked = newBlockedTracker(c.consumerName, c.jobId, c.log, c.blockedLogAfter)
+	if c.metrics != nil {
+		c.unregisterBlocked = c.metrics.blocked.register(c.blocked)
 	}
 
 	if err := c.ensureOutputProducer(); err != nil {
@@ -441,6 +451,9 @@ func (c *ProcessingJob) done() {
 		if c.unregisterLag != nil {
 			c.unregisterLag()
 		}
+		if c.unregisterBlocked != nil {
+			c.unregisterBlocked()
+		}
 
 		if c.kafkaConsumer != nil {
 			if err := c.kafkaConsumer.Close(); err != nil {
@@ -540,6 +553,7 @@ func (c *ProcessingJob) ensureRetryPolicy() error {
 		JobId:        c.jobId,
 		DLQProducer:  dlqProducer,
 		Metrics:      c.metrics,
+		Blocked:      c.blocked,
 	})
 
 	return nil
