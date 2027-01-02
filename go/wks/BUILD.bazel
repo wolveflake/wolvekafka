@@ -4,6 +4,7 @@ go_library(
     name = "wks",
     srcs = [
         "batch_retry.go",
+        "blocked_records.go",
         "config_watcher.go",
         "instrumentation.go",
         "lag_metrics.go",
@@ -53,6 +54,7 @@ go_test(
     name = "wks_test",
     srcs = [
         "batch_retry_test.go",
+        "blocked_records_test.go",
         "config_watcher_test.go",
         "contract_test.go",
         "drain_test.go",
@@ -96,5 +98,7 @@ go_test(
         "@org_golang_google_grpc//status",
         "@org_golang_google_protobuf//types/known/durationpb",
         "@org_uber_go_zap//:zap",
+        "@org_uber_go_zap//zapcore",
+        "@org_uber_go_zap//zaptest/observer",
     ],
 )

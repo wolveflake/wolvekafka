@@ -36,6 +36,9 @@ func (r *RetryPolicy) ExecuteBatch(ctx context.Context, req *model_pb.LambdaRequ
 	}
 	policy := r.consumerCfg.GetRetryPolicy()
 	schedule := buildBackoffSchedule(policy.GetExponentialBackoff())
+	r.blocked.begin(req)
+	// Unless every record is resolved, the batch is given up for replay.
+	defer r.blocked.release()
 	hasAction := policy.GetDrop() != nil || policy.GetDlq() != nil
 	// attempt counts only real failures. Throttling (429, or 503 with
 	// Retry-After) means the handler is busy, not that the records failed, so
@@ -59,16 +62,24 @@ func (r *RetryPolicy) ExecuteBatch(ctx context.Context, req *model_pb.LambdaRequ
 		var retry, terminal []int
 		if err != nil {
 			retry = append(retry, pending...)
+			if throttled == nil {
+				for _, i := range pending {
+					r.blocked.failed(req.Messages[i], err.Error())
+				}
+			}
 		} else {
 			for j, msg := range resp.Messages {
 				i := pending[j]
 				switch msg.GetStatus() {
 				case model_pb.ResponseStatus_STATUS_SUCCESS:
 					successes[i] = msg
+					r.blocked.resolved(req.Messages[i])
 				case model_pb.ResponseStatus_STATUS_RETRY:
 					retry = append(retry, i)
+					r.blocked.failed(req.Messages[i], "handler returned STATUS_RETRY")
 				case model_pb.ResponseStatus_STATUS_FAILED:
 					terminal = append(terminal, i)
+					r.blocked.failed(req.Messages[i], "handler returned STATUS_FAILED")
 				}
 			}
 			err = fmt.Errorf("handler requested retry")
@@ -85,6 +96,9 @@ func (r *RetryPolicy) ExecuteBatch(ctx context.Context, req *model_pb.LambdaRequ
 			if terminalErr := r.resolveTerminal(ctx, failed, fmt.Errorf("terminal handler failure or exhausted retries: %w", err)); terminalErr != nil {
 				return nil, terminalErr
 			}
+			for _, i := range terminal {
+				r.blocked.resolved(req.Messages[i])
+			}
 			if policy.GetDrop() != nil {
 				result.Dropped += len(terminal)
 			} else {
@@ -94,6 +108,7 @@ func (r *RetryPolicy) ExecuteBatch(ctx context.Context, req *model_pb.LambdaRequ
 		if len(retry) == 0 {
 			break
 		}
+		r.blocked.logBlocked(false)
 		delay := defaultRetryMaxBackoff
 		if attempt < len(schedule) {
 			delay = schedule[attempt]
@@ -153,6 +168,7 @@ func (r *RetryPolicy) resolveTerminal(ctx context.Context, req *model_pb.LambdaR
 	}
 	if policy.GetDlq() == nil {
 		r.log.Errorf("[%s:%d] terminal handler failure without drop/DLQ policy; holding uncommitted batch until rebalance, restart, or config reload", r.consumerName, r.jobId)
+		r.blocked.logBlocked(true)
 		<-ctx.Done()
 		return ctx.Err()
 	}
@@ -165,6 +181,7 @@ func (r *RetryPolicy) resolveTerminal(ctx context.Context, req *model_pb.LambdaR
 			return nil
 		} else {
 			r.log.Errorf("[%s:%d] retaining input after DLQ failure: %v", r.consumerName, r.jobId, err)
+			r.blocked.logBlocked(false)
 		}
 		delay := time.Second
 		if len(schedule) > 0 {

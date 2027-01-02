@@ -88,7 +88,8 @@ DLQ writes can duplicate records on retry.
 
 On cancellation, WKS stops processing and leaves unresolved input uncommitted
 for replay. A stalled handler or terminal failure can hold its worker's other
-partitions; monitor progress and configure a DLQ for poison messages.
+partitions; alert on [blocked partitions](observability.md#blocked-partitions) and
+configure a DLQ for poison messages.
 
 Each owned batch comes from one Kafka fetch, bounded by `max_messages`, then split
 by `max_bytes` (an oversized individual record is delivered alone). `max_wait_ms`

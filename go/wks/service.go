@@ -55,6 +55,10 @@ type WolveKafkaParams struct {
 	// per partition, refreshed every 15 seconds.
 	LagMetrics LagMetricsOptions
 
+	// BlockedLogAfter is how long a record may keep failing before WKS logs
+	// its topic, partition, and offset. Defaults to one minute.
+	BlockedLogAfter time.Duration
+
 	// event sending function (mostly for testing purposes).
 	sendEventFunc sendEventFunc
 	// function to create new consumer (mostly for testing purposes).
@@ -219,6 +223,7 @@ func (w *WolveKafkaService) updateConfig(config *configs.Config) error {
 					newConsumerFunc:    w.newConsumerFunc,
 					metrics:            w.metrics,
 					lagRefreshInterval: w.lagOpts.refreshInterval(),
+					blockedLogAfter:    w.params.BlockedLogAfter,
 				}
 				workPool.ProcessWithWaitGroup(job, wait)
 				jobs[idx] = job
