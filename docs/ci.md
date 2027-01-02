@@ -1,6 +1,6 @@
 # Continuous integration and merge policy
 
-Every pull request, `main` push, and merge-queue group runs two independent CI
+Every pull request, `main` push, and merge-queue group runs three independent CI
 checks:
 
 - **Unit and race tests:** Bazel tests for config, Kafka, WKS, and the HTTP/gRPC
@@ -8,6 +8,7 @@ checks:
 - **Kafka integration tests:** WKS end-to-end tests against a real Kafka Docker
   container. The workflow pulls the Kafka image before the tests so a missing
   Docker installation cannot silently skip the suite.
+- **Handler examples:** tests for the Go and Node.js example handlers.
 
 The existing **Check release artifacts / release-check** workflow also builds
 both Linux binary archives and the Helm chart on pull requests, `main`, and
@@ -40,6 +41,7 @@ checks before merge:
 | --- | --- |
 | CI | Unit and race tests |
 | CI | Kafka integration tests |
+| CI | Handler examples |
 | Check release artifacts | release-check |
 
 Select the exact check names emitted by the first PR run and set GitHub
