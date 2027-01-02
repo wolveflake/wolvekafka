@@ -50,10 +50,8 @@ with no routine bypass actor; disable force pushes and branch deletion. If a
 merge queue is enabled, keep the `merge_group` triggers in both workflows.
 Do not mark a check required until it has run and passed on a PR.
 
-As of September 2026, this repository is private and its ruleset API responds
-`403` with “Upgrade to GitHub Pro or make this repository public to enable this
-feature.” CI runs and is visible, but passing checks cannot yet be enforced
-as a merge requirement on the current plan. Making the repository public or
-upgrading the plan, then applying the rule above, is an outstanding repository
+As of January 2027, the repository is public and `main` has an active ruleset
+that requires a pull request and blocks force pushes and deletion. It does not
+yet require these checks to pass, so adding them is an outstanding repository
 administrator action. Do not describe merges as CI-gated until the rule is
-active and verified with a failing-check PR.
+verified with a failing-check PR.
