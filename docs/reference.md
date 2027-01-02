@@ -214,7 +214,11 @@ WKS exports OpenTelemetry metrics and serves them for Prometheus on
 | `wks.kafka.consumer_lag` | Records not yet committed, by `consumer`, `topic`, and `partition` |
 | `wks.kafka.consumer_lag_seconds` | Age of the oldest record not yet committed; zero when caught up |
 | `wks.kafka.partitions_assigned` | Partitions this process owns, by `consumer` and `topic` |
+| `wks.kafka.partition.blocked_seconds` | Time since the handler first failed the oldest unresolved record, by `consumer`, `topic`, and `partition`; absent when nothing is blocked |
+| `wks.kafka.partition.blocked_attempts` | Failed attempts on that record |
+| `wks.kafka.partition.blocked_records` | Unresolved records in the batch holding the partition |
 
+See [blocked partitions](observability.md#blocked-partitions) for the alert rule.
 Lag metrics are on by default. See [consumer lag](observability.md#consumer-lag)
 for how they are measured and how to reduce series count on large topics.
 

@@ -1,0 +1,20 @@
+# Copyright 2023-2026 Wolveflake LLC
+# SPDX-License-Identifier: Apache-2.0
+
+# Starting-point alert rules for WKS. Load this file from your own Prometheus
+# and adjust the thresholds to your retry schedule. See docs/observability.md.
+groups:
+  - name: wolvekafka
+    rules:
+      - alert: WksPartitionBlocked
+        expr: max by (consumer, topic, partition) (wks_kafka_partition_blocked_seconds) > 300
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.consumer }} is stuck on {{ $labels.topic }}[{{ $labels.partition }}]"
+          description: >-
+            The handler has been failing the same record for
+            {{ $value | humanizeDuration }}, so nothing behind it is committed.
+            Search the WKS log for "partition blocked by an unresolved record"
+            to find the offset and the last handler error.

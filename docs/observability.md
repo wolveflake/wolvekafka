@@ -106,6 +106,43 @@ offset requests.
 
 The dashboard's **Consumer lag** panels chart both values per group and topic.
 
+## Blocked partitions
+
+Kafka commits move in order, so one record the handler can never process (a
+"poison record") holds up everything behind it while WKS and the handler both
+look healthy. These gauges show it. A partition has series only while a record
+in its current batch has failed at least once and is not yet resolved:
+
+| Prometheus name | Meaning |
+| --- | --- |
+| `wks_kafka_partition_blocked_seconds` | Time since the handler first failed the oldest unresolved record. |
+| `wks_kafka_partition_blocked_attempts` | Failed attempts on that record. |
+| `wks_kafka_partition_blocked_records` | Unresolved records in the batch holding the partition. |
+
+One blocked record on one partition suggests a poison record. Many blocked
+records across partitions suggest a broken handler or a bad deploy.
+
+When a record has been failing for `--blocked_log_after` (default `1m`), WKS
+logs `partition blocked by an unresolved record` with the topic, partition,
+offset, attempts, record size, last handler error, and a hash of the key. The
+same record is logged again at most every ten minutes. A `STATUS_FAILED` record
+with no drop or DLQ action is logged at once, because WKS will not retry it.
+
+[`alerts.yaml`](../examples/quickstart/observability/alerts.yaml) has a
+Prometheus rule, `WksPartitionBlocked`, that fires once a partition has been
+blocked for more than five minutes. The quickstart's Prometheus loads it, and
+you can copy it into yours. If your retry schedule is longer than that, raise
+the threshold.
+
+Throttled attempts (`429`, or `503` with `Retry-After`) do not count as
+failures. The clock continues when a rebalance replays the record to the same
+worker, and starts again when the partition moves to another one. Failed output
+and commit attempts are reported by `wks.output.errors` and
+`wks.kafka.commit_errors` instead.
+
+To stop poison records from blocking at all, give the consumer a retry schedule
+with a [DLQ or drop action](delivery-and-security.md).
+
 ## Distributed tracing
 
 WKS creates a `wks.process_batch` span (kind `CONSUMER`) for every batch and

@@ -246,8 +246,8 @@ Limits worth knowing before you adopt it:
 - Parallel mode can reorder records. [Per-key ordered fan-out](https://github.com/wolveflake/wolvekafka/issues/96)
   is not implemented yet.
 - A stalled handler can hold its worker's other partitions, because batches
-  stay uncommitted until they resolve. Monitor progress and configure a DLQ for
-  poison messages. [Isolating a stalled partition](https://github.com/wolveflake/wolvekafka/issues/137)
+  stay uncommitted until they resolve. [Alert on blocked partitions](docs/observability.md#blocked-partitions)
+  and configure a DLQ for poison messages. [Isolating a stalled partition](https://github.com/wolveflake/wolvekafka/issues/137)
   is planned for v0.4.0.
 
 WKS is designed for Kafka → HTTP or gRPC processing → optional Kafka output.

@@ -20,6 +20,7 @@ var (
 	showVersion = flag.Bool("version", false, "Print the WKS version and source revision, then exit.")
 	lagMetrics  = flag.String("lag_metrics", wks.LagByPartition, "Consumer lag reporting: \"partition\" (one series per partition), \"topic\" (summed per topic), or \"off\".")
 	lagRefresh  = flag.Duration("lag_refresh_interval", 15*time.Second, "How often each worker reads the newest partition offsets from Kafka for lag metrics.")
+	blockedLog  = flag.Duration("blocked_log_after", time.Minute, "How long a record may keep failing before WKS logs its topic, partition, and offset.")
 	drainTime   = flag.Duration("shutdown_drain_timeout", 20*time.Second, "On SIGTERM, how long to let in-flight batches finish and commit before abandoning them for replay. Keep it below the pod's termination grace period.")
 	version     = "dev"
 	commit      = "unknown"
@@ -48,6 +49,7 @@ func main() {
 			Granularity:     *lagMetrics,
 			RefreshInterval: *lagRefresh,
 		},
+		BlockedLogAfter: *blockedLog,
 	})
 	if err != nil {
 		srv.Stop()

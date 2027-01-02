@@ -38,6 +38,9 @@ type instrumentation struct {
 
 	// lag reports consumer lag gauges; nil if the gauges could not be created.
 	lag *lagMetrics
+	// blocked reports partitions held up by a failing record; nil if the
+	// gauges could not be created.
+	blocked *blockedMetrics
 }
 
 var (
@@ -70,6 +73,11 @@ func getInstrumentation() *instrumentation {
 			logger.S().Warnf("failed to create consumer lag gauges: %v", err)
 		}
 		inst.lag = lag
+		blocked, err := newBlockedMetrics(meter)
+		if err != nil {
+			logger.S().Warnf("failed to create blocked partition gauges: %v", err)
+		}
+		inst.blocked = blocked
 	})
 	return inst
 }
