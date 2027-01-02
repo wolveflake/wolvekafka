@@ -68,6 +68,41 @@ A dependency-free Go HTTP example is available in
 [`examples/handlers/go`](../examples/handlers/go/README.md). It follows the
 same batch contract and includes a `/health` endpoint.
 
+### Test a handler without Kafka
+
+You can check a handler with `curl` before running Kafka or WKS. This sends a
+batch of two records: a valid order, and a value that is not JSON.
+
+Start your handler, or the quickstart's:
+
+```sh
+python examples/quickstart/handler.py
+```
+
+Then, in another terminal:
+
+```sh
+curl -sS http://localhost:8081/ \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "messages": [
+      {"topic": "orders", "partition": 0, "offset": "0", "headers": [], "key": "Y3VzdG9tZXItNw==", "value": "eyJvcmRlcl9pZCI6IjEyMyJ9", "encoding": 0},
+      {"topic": "orders", "partition": 0, "offset": "1", "headers": [], "key": "Y3VzdG9tZXItNw==", "value": "bm90IGpzb24=", "encoding": 0}
+    ]
+  }'
+```
+
+The quickstart handler answers with one result per record, in the same order.
+The first succeeded (`2`) and the second failed (`1`):
+
+```json
+{"messages": [{"status": 2}, {"status": 1}]}
+```
+
+If your handler returns a different number of results, WKS treats the whole call
+as failed and retries it. To send your own data, encode it with
+`printf '%s' '{"order_id":"123"}' | base64`.
+
 ### gRPC handlers
 
 A handler can be a gRPC service instead of an HTTP endpoint. It implements one
